@@ -21,6 +21,8 @@ A .NET 8 add-in for **AutoCAD 2025 and 2026**. It exposes the open drawings to `
 dotnet build CadMcp.Addin/CadMcp.Addin.csproj -c Release
 ```
 
+**Check the connection** (AutoCAD running): `powershell -ExecutionPolicy Bypass -File test-connection.ps1`. It authenticates on the pipe and lists open drawings, read-only.
+
 **Install as an autoload bundle** (Windows), then restart AutoCAD:
 
 ```powershell
