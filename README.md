@@ -28,7 +28,7 @@ cd server && npm ci && npm run build
 **3. Live AutoCAD (optional).** On Windows with AutoCAD 2025/2026:
 
 ```powershell
-cd addin; powershell -ExecutionPolicy Bypass -File install-bundle.ps1
+powershell -ExecutionPolicy Bypass -File addin\install-bundle.ps1
 ```
 
 Restart AutoCAD, then run `CADMCP_STATUS`. Alternatively, `NETLOAD` `addin\CadMcp.Addin\bin\Release\net8.0-windows\CadMcp.Addin.dll`.
