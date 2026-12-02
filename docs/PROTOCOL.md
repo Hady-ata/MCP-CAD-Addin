@@ -10,7 +10,7 @@ This is the protocol between `server/src/backends/acadClient.ts` (client) and `a
 - **Auth:** the first request on a connection must be `session.hello {token, client, protocol}`. The token is compared in constant time. Any other first message gets error `-32001` and the connection is dropped.
 - **Cancellation:** the client sends the notification `$/cancel {id}`. The add-in cancels the work if it has not reached AutoCAD's main thread yet.
 
-All handlers run on AutoCAD's main thread, marshalled through its WPF dispatcher at Background priority.
+All handlers run on AutoCAD's main thread from `Application.Idle`, and only while AutoCAD is quiescent (no active command). Requests made while a command is running wait until it ends.
 
 ## Methods
 
