@@ -1,0 +1,48 @@
+{
+  "name": "cad-mcp-server",
+  "version": "0.1.0",
+  "description": "MCP server bridging AutoCAD drawings to Claude Desktop",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "npm run build:viewer && tsc",
+    "build:viewer": "node scripts/build-viewer.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
+    "pretest": "npm run build:viewer",
+    "test": "vitest run",
+    "test:browser": "npm run build:viewer && tsx tests/browser/viewer.browser.ts",
+    "start": "node dist/index.js",
+    "fixtures": "tsx scripts/make-fixtures.ts",
+    "pack": "npm run build && npx -y @anthropic-ai/mcpb@2 pack"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@modelcontextprotocol/core": "^2.4.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "rbush": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^26.6.11",
+    "@types/rbush": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "bin": {
+    "cad-mcp-server": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "viewer-dist",
+    "manifest.json"
+  ]
+}

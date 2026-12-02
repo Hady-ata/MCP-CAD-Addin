@@ -338,3 +338,36 @@ The `where` clause is a small, safe JSON DSL: equality, `in`, `regex`, numeric r
 ```
 
 For distribution, package it as a `.mcpb` bundle. The `manifest.json` declares the user-config fields (allowed roots, write toggle, excluded layers), so non-developers can install it by double-clicking.
+
+---
+
+## 8. Implementation status (v0.1)
+
+All five phases are implemented in this repo. Where the build differs from the design above, the build is authoritative:
+
+| Design said | Implemented as | Why |
+|---|---|---|
+| Python `ezdxf` / JS `dxf-parser` for offline DXF | Own reader, [`server/src/backends/dxfReader.ts`](../server/src/backends/dxfReader.ts) | `dxf-parser` can't read ATTRIB values or HATCH boundaries, which rooms and door schedules depend on. This also avoids a Python sidecar. |
+| three.js (WebGL) viewer | Canvas2D with prebuilt `Path2D` per layer plus a grid index for picking | It's smaller and works without WebGL inside the sandboxed iframe. A 50k-entity plan still pans smoothly. |
+| `ui://cad/viewer` | `ui://cad/viewer.html`, with `cad_canvas_scene` as an app-only tool for detail reloads | Follows the MCP Apps (`@modelcontextprotocol/ext-apps` 2.x) conventions |
+| MCP SDK 1.x | `@modelcontextprotocol/server` 2.x with `serveStdio` | This is the current SDK |
+| Selection passed with `ui/update-model-context` | Same; the "Ask Claude" button also sends `ui/message` | — |
+
+**Verified here:**
+- 35 automated tests:
+  - DXF parsing and geometry
+  - semantic ground truth: rooms with areas, door↔room links, wall thicknesses, fire-rating counts
+  - the query DSL
+  - policy: layer exclusion, attribute redaction, path sandbox
+  - every MCP tool end-to-end, plus a stdio cleanliness check
+  - the live-AutoCAD path against a mock add-in: token auth, paged extraction, selection, propose→apply, change sync, diff, audit log
+- A Chromium test of the canvas behind a real `AppBridge` host: picking → model context, box select, Ask Claude → message.
+- The C# add-in compiles against the AutoCAD 2025 reference assemblies.
+
+**Not yet verified:** the add-in running inside a real AutoCAD session, and rendering inside Claude Desktop itself. Both need a Windows machine with AutoCAD and Claude Desktop.
+
+**Known limitations:**
+- Semantic heuristics are tuned for 2D architectural plans in model space. 3D solids are bbox-only.
+- Wall pairing considers only straight segments on wall layers (up to 200k segments).
+- Text widths are approximated at 0.6 × height because no font metrics are available.
+- DWG files need either AutoCAD or the ODA File Converter.

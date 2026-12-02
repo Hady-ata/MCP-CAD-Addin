@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AutoCAD autoloader manifest. Copy as:
+    %APPDATA%\Autodesk\ApplicationPlugins\CadMcp.bundle\PackageContents.xml
+    %APPDATA%\Autodesk\ApplicationPlugins\CadMcp.bundle\Contents\CadMcp.Addin.dll
+  (or run install-bundle.ps1). AutoCAD loads it at startup; no NETLOAD needed.
+-->
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application"
+                    Name="CadMcp" Description="Bridge between AutoCAD and Claude Desktop (MCP)"
+                    AppVersion="0.1.0" Author="ATA BIM Unit" ProductCode="{6E4C7B2A-3A0B-4C6E-9C51-3D7C2E0A9B11}"
+                    UpgradeCode="{0B7E6C1D-8D53-4F0E-A4A2-5C1F2E9D7A40}">
+  <CompanyDetails Name="ATA BIM Unit" />
+  <Components Description="CadMcp add-in">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R26.9" />
+    <ComponentEntry AppName="CadMcp" Version="0.1.0" ModuleName="./Contents/CadMcp.Addin.dll"
+                    AppDescription="Local named-pipe bridge for the cad-mcp server" LoadOnAutoCADStartup="True">
+      <Commands GroupName="CADMCP">
+        <Command Local="CADMCP_STATUS" Global="CADMCP_STATUS" />
+        <Command Local="CADMCP_RESTART" Global="CADMCP_RESTART" />
+      </Commands>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

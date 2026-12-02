@@ -1,0 +1,10 @@
+{
+  "_comment": "Office layer rules, checked before the built-in AIA/NCS parser. pattern = JS regex (case-insensitive by default).",
+  "rules": [
+    { "pattern": "^ATA[-_]ARC[-_]WALL", "discipline": "Architectural", "category": "walls" },
+    { "pattern": "^ATA[-_]ARC[-_](DR|DOOR)", "discipline": "Architectural", "category": "doors" },
+    { "pattern": "^ATA[-_]ARC[-_](RM|ROOM)[-_]?(NAME|TAG|BDRY)", "discipline": "Architectural", "category": "areas" },
+    { "pattern": "^ATA[-_]STR[-_]COL", "discipline": "Structural", "category": "columns" },
+    { "pattern": "^ATA[-_]MEP[-_]LTG", "discipline": "Electrical", "category": "lighting" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "_comment": "Block name → semantic type, checked before the built-in dictionary. Add entries for your office library.",
+  "entries": [
+    { "pattern": "^ATA_DR_", "type": "door" },
+    { "pattern": "^ATA_WIN_", "type": "window" },
+    { "pattern": "^ATA_RMTAG", "type": "room-tag" },
+    { "pattern": "^ATA_TB_A[0-3]", "type": "title-block" }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "units": "mm",
+  "rooms": [
+    {
+      "number": "1.01",
+      "name": "OFFICE",
+      "areaM2": 15.81
+    },
+    {
+      "number": "1.02",
+      "name": "MEETING",
+      "areaM2": 27.31
+    },
+    {
+      "number": "1.03",
+      "name": "OPEN PLAN",
+      "areaM2": 40.28
+    },
+    {
+      "number": "1.04",
+      "name": "WC",
+      "areaM2": 3.06
+    }
+  ],
+  "doors": {
+    "total": 4,
+    "byFireRating": {
+      "30": 1,
+      "60": 2,
+      "-": 1
+    }
+  },
+  "windows": 3,
+  "desks": 5,
+  "chairs": 4,
+  "doorConnections": {
+    "D-01": [
+      "1.01",
+      "1.03"
+    ],
+    "D-02": [
+      "1.01",
+      "1.02"
+    ],
+    "D-04": [
+      "1.03",
+      "1.04"
+    ]
+  }
+}

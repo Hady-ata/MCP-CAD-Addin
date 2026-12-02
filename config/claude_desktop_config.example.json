@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "autocad": {
+      "command": "node",
+      "args": ["C:/tools/MCP-CAD-Addin/server/dist/index.js"],
+      "env": {
+        "CAD_MCP_ALLOWED_ROOTS": "D:/Projects;C:/Users/me/Drawings",
+        "CAD_MCP_ALLOW_WRITE": "0",
+        "CAD_MCP_EXCLUDE_LAYERS": "*-CONFIDENTIAL*,X-SECURITY*",
+        "CAD_MCP_REDACT_ATTRIBUTES": "CLIENT,ADDRESS",
+        "CAD_MCP_LAYER_STANDARD": "C:/tools/MCP-CAD-Addin/config/layer-standard.example.json",
+        "CAD_MCP_BLOCK_DICTIONARY": "C:/tools/MCP-CAD-Addin/config/block-dictionary.example.json"
+      }
+    }
+  }
+}

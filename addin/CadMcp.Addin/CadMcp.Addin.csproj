@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AutoCAD 2025+ add-in (.NET 8). Load with NETLOAD, or install the .bundle (see ../README.md).
+    For AutoCAD 2021–2024 retarget to net48 and AutoCAD.NET 24.x (see README).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CadMcp.Addin</AssemblyName>
+    <RootNamespace>CadMcp.Addin</RootNamespace>
+    <Version>0.1.0</Version>
+    <PlatformTarget>x64</PlatformTarget>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WindowsBase (Dispatcher) etc. Equivalent to UseWPF, but also builds with SDKs lacking the WindowsDesktop targets. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <!-- Reference assemblies only: AutoCAD supplies the real ones at runtime. -->
+    <PackageReference Include="AutoCAD.NET" Version="25.0.1" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

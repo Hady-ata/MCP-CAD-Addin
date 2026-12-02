@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "cad-mcp",
+  "display_name": "AutoCAD Bridge",
+  "version": "0.1.0",
+  "description": "Let Claude read, query, visualize and (with your approval) edit AutoCAD drawings — live from AutoCAD or from DXF/DWG files.",
+  "long_description": "Connects Claude to AutoCAD through the CadMcp add-in (local named pipe), or reads DXF/DWG files offline. Claude gets a semantic view of the drawing (layers, blocks, rooms, walls, doors), can render it to look at it, and shows an interactive canvas inside the conversation. Read-only by default; edits require explicit opt-in and run as a single undoable AutoCAD operation.",
+  "author": { "name": "ATA BIM Unit" },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/index.js", "--allow-write", "${user_config.allow_write}", "--allowed-roots", "${user_config.allowed_roots}"],
+      "env": {
+        "CAD_MCP_EXCLUDE_LAYERS": "${user_config.exclude_layers}",
+        "CAD_MCP_REDACT_ATTRIBUTES": "${user_config.redact_attributes}",
+        "CAD_MCP_ODA_CONVERTER": "${user_config.oda_converter}"
+      }
+    }
+  },
+  "user_config": {
+    "allowed_roots": { "type": "directory", "title": "Drawing folders", "description": "Folders Claude may open DXF/DWG files from (live AutoCAD drawings don't need this).", "multiple": true, "required": false },
+    "allow_write": { "type": "boolean", "title": "Allow edits", "description": "Let Claude propose and (after you confirm) apply edits to drawings open in AutoCAD.", "default": false },
+    "exclude_layers": { "type": "string", "title": "Excluded layers", "description": "Comma-separated layer patterns that are never sent to Claude, e.g. *-CONFIDENTIAL*,X-SECURITY", "default": "", "required": false },
+    "redact_attributes": { "type": "string", "title": "Redacted attributes", "description": "Comma-separated block attribute tags whose values are hidden, e.g. CLIENT,ADDRESS", "default": "", "required": false },
+    "oda_converter": { "type": "file", "title": "ODA File Converter", "description": "Optional: ODAFileConverter.exe for opening DWG files without AutoCAD.", "required": false }
+  },
+  "compatibility": { "platforms": ["win32", "darwin", "linux"], "runtimes": { "node": ">=20.0.0" } },
+  "keywords": ["autocad", "cad", "dwg", "dxf", "bim"],
+  "license": "UNLICENSED"
+}
