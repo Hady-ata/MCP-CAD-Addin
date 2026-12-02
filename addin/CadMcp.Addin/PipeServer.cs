@@ -52,6 +52,7 @@ namespace CadMcp.Addin
         {
             WriteSessionFile();
             for (int i = 0; i < MaxClients; i++) _ = Task.Run(() => AcceptLoop(_cts.Token));
+            Log.Info($@"listening on \\.\pipe\{PipeName} (session file {_sessionFile})");
         }
 
         private void WriteSessionFile()
@@ -79,15 +80,22 @@ namespace CadMcp.Addin
 
         private NamedPipeServerStream CreatePipe()
         {
+            // Explicit ACL instead of PipeOptions.CurrentUserOnly — .NET rejects the two together
+            // ("'pipeSecurity' must be null when 'options' contains 'PipeOptions.CurrentUserOnly'").
+            //  - only the current user may connect (protected DACL, no inherited ACEs)
+            //  - network logons are denied, so the pipe is not reachable remotely over SMB
             var ps = new PipeSecurity();
-            ps.SetAccessRuleProtection(true, false);
+            ps.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            ps.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
             ps.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
             return NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, MaxClients, PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1 << 16, 1 << 16, ps);
+                PipeOptions.Asynchronous, 1 << 16, 1 << 16, ps);
         }
 
         private async Task AcceptLoop(CancellationToken ct)
         {
+            int failures = 0;
+            string? lastError = null;
             while (!ct.IsCancellationRequested)
             {
                 NamedPipeServerStream? pipe = null;
@@ -95,13 +103,24 @@ namespace CadMcp.Addin
                 {
                     pipe = CreatePipe();
                     await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                    failures = 0; lastError = null;
                     var conn = new Connection(pipe);
                     _clients[conn.Id] = conn;
                     try { await Serve(conn, ct).ConfigureAwait(false); }
                     finally { _clients.TryRemove(conn.Id, out _); }
                 }
                 catch (OperationCanceledException) { break; }
-                catch (Exception ex) { Log.Error("pipe accept loop", ex); await Task.Delay(250, CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception ex)
+                {
+                    // Back off (250 ms → 30 s) and log each distinct error once, so a persistent
+                    // failure can't flood the log or burn CPU.
+                    failures++;
+                    var sig = ex.GetType().Name + ex.Message;
+                    if (sig != lastError) { Log.Error($"pipe accept loop (will retry with backoff)", ex); lastError = sig; }
+                    try { await Task.Delay(Math.Min(30_000, 250 * (1 << Math.Min(failures, 7))), ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { break; }
+                    continue;
+                }
                 finally { try { pipe?.Dispose(); } catch { /* ignore */ } }
             }
         }

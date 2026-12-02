@@ -4,7 +4,7 @@ This is the protocol between `server/src/backends/acadClient.ts` (client) and `a
 
 ## Transport
 
-- **Pipe:** a Windows named pipe `\\.\pipe\cad-mcp-<user SID>`. It is created with `PipeOptions.CurrentUserOnly` and a protected ACL that grants only the current user, and allows at most 4 concurrent clients.
+- **Pipe:** a Windows named pipe `\\.\pipe\cad-mcp-<user SID>`. It is created with a protected ACL that grants only the current user and denies network logons (so it can't be reached over SMB), and allows at most 4 concurrent clients.
 - **Framing:** a 4-byte little-endian length, followed by that many bytes of UTF-8 JSON. Each frame is one JSON-RPC 2.0 message. The add-in caps frames at 64 MB and the server at 256 MB.
 - **Discovery:** `%LOCALAPPDATA%\CadMcp\session.json` contains `{pipe, token, pid, acadVersion, addinVersion}`. The file ACL grants only the current user. A new 256-bit token is generated each time the add-in starts (or on `CADMCP_RESTART`), and the file is deleted when AutoCAD exits.
 - **Auth:** the first request on a connection must be `session.hello {token, client, protocol}`. The token is compared in constant time. Any other first message gets error `-32001` and the connection is dropped.
