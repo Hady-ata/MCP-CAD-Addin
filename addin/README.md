@@ -6,7 +6,8 @@ A .NET 8 add-in for **AutoCAD 2025 and 2026**. It exposes the open drawings to `
 |---|---|
 | `Plugin.cs` | `IExtensionApplication` entry point and the `CADMCP_STATUS` / `CADMCP_RESTART` commands |
 | `PipeServer.cs` | Named-pipe JSON-RPC server: user-only ACL, session token, length-prefixed frames, cancellation |
-| `MainThread.cs` | Moves every request onto AutoCAD's main thread through its WPF dispatcher |
+| `MainThread.cs` | Queues requests and runs them from `Application.Idle` on the main thread, only while AutoCAD is quiescent (no active command). Stops at `BeginQuit` |
+| `Log.cs` | Diagnostics log at `%LOCALAPPDATA%\CadMcp\addin.log`. Records each RPC method before it runs and every error; never logs drawing content or the token |
 | `Extractor.cs` | Converts the `Database` into DSM JSON: layers, blocks (with attribute tags and dynamic-block names), entities, layouts and viewports, xdata |
 | `ChangeTracker.cs` | Database events → debounced `doc.changed` notifications (handles plus a revision number) |
 | `RpcHandlers.cs` | Method table, selection get/set, zoom-to |
@@ -39,6 +40,18 @@ Those versions run .NET Framework 4.8. To support them:
 3. Replace `NamedPipeServerStreamAcl.Create(...)` with `new NamedPipeServerStream(..., pipeSecurity)`.
 4. Replace `Convert.ToHexString` with `BitConverter.ToString(...).Replace("-", "")`.
 5. Set `SeriesMin` in `PackageContents.xml` to the oldest version you need.
+
+## Threading and lifetime rules (why AutoCAD won't crash)
+
+- AutoCAD API calls run only on the main thread, from `Application.Idle`, and only while `Application.IsQuiescent` is true. Pipe threads and timers never touch `Document`, `Database` or `Application`; values they need (version, docId) are cached on the main thread.
+- Non-database objects that AutoCAD hands out as copies are disposed immediately on the main thread: `AttributeReference.MTextAttribute`, `MLeader.MText`, hatch-loop `Curve2d`s, temporary `CircularArc2d`s, and new entities that fail to append. If one is left to the .NET finalizer thread, AutoCAD crashes with **R6025 – pure virtual function call**.
+- Serving stops at `Application.BeginQuit`, before documents are torn down. Database event handlers are removed when a document closes.
+
+## Troubleshooting a crash
+
+1. Note the time of the crash.
+2. Send the last ~30 lines of `%LOCALAPPDATA%\CadMcp\addin.log`. The last `rpc … <method>` line shows what was running.
+3. Note what you were doing at the time: opening or closing a drawing, quitting AutoCAD, running a command, or Claude reading or editing the drawing.
 
 ## Verification status
 

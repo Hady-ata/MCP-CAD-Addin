@@ -310,7 +310,16 @@ namespace CadMcp.Addin
                     foreach (ObjectId aid in br.AttributeCollection)
                     {
                         if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference ar && !attrs.ContainsKey(ar.Tag))
-                            attrs[ar.Tag] = ar.IsMTextAttribute ? ar.MTextAttribute.Text : ar.TextString;
+                        {
+                            if (ar.IsMTextAttribute)
+                            {
+                                // MTextAttribute returns a NEW, non-database MText: dispose it here, never leave it
+                                // to the GC finalizer thread (that crashes AutoCAD with R6025).
+                                using var mt = ar.MTextAttribute;
+                                attrs[ar.Tag] = mt.Text;
+                            }
+                            else attrs[ar.Tag] = ar.TextString;
+                        }
                     }
                     o["attrs"] = attrs;
                     return o;
@@ -361,7 +370,10 @@ namespace CadMcp.Addin
                         else
                         {
                             foreach (Curve2d c in loop.Curves)
-                                foreach (var p in c.GetSamplePoints(c is LineSegment2d ? 2 : 24)) ring.Add(new JsonArray(p.X, p.Y));
+                            {
+                                using (c)
+                                    foreach (var p in c.GetSamplePoints(c is LineSegment2d ? 2 : 24)) ring.Add(new JsonArray(p.X, p.Y));
+                            }
                         }
                         if (ring.Count >= 3) loops.Add(ring);
                     }
@@ -397,7 +409,11 @@ namespace CadMcp.Addin
                     }
                     catch { /* no leader lines */ }
                     o["pts"] = arr;
-                    if (ml.ContentType == ContentType.MTextContent && ml.MText != null) o["text"] = ml.MText.Text;
+                    if (ml.ContentType == ContentType.MTextContent)
+                    {
+                        using var mt = ml.MText; // a copy — must be disposed on this thread
+                        if (mt != null) o["text"] = mt.Text;
+                    }
                     return o;
                 }
 
@@ -430,7 +446,7 @@ namespace CadMcp.Addin
 
         private static IEnumerable<Point2d> BulgePoints(Point2d a, Point2d b, double bulge)
         {
-            var arc = new CircularArc2d(a, b, bulge, false);
+            using var arc = new CircularArc2d(a, b, bulge, false);
             var pts = arc.GetSamplePoints(16);
             return pts.Skip(1).Take(pts.Length - 2);
         }

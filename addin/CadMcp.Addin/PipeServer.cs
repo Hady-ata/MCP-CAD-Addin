@@ -30,6 +30,8 @@ namespace CadMcp.Addin
         private readonly ConcurrentDictionary<Guid, Connection> _clients = new();
         private readonly string _token;
         private readonly string _sessionFile;
+        // Captured on the main thread in the constructor; the AutoCAD API must not be called from pipe threads.
+        private readonly string _acadVersion;
 
         public string PipeName { get; }
         public int ClientCount => _clients.Count;
@@ -43,6 +45,7 @@ namespace CadMcp.Addin
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CadMcp");
             Directory.CreateDirectory(dir);
             _sessionFile = Path.Combine(dir, "session.json");
+            _acadVersion = Autodesk.AutoCAD.ApplicationServices.Core.Application.Version.ToString();
         }
 
         public void Start()
@@ -58,7 +61,7 @@ namespace CadMcp.Addin
                 ["pipe"] = $@"\\.\pipe\{PipeName}",
                 ["token"] = _token,
                 ["pid"] = Environment.ProcessId,
-                ["acadVersion"] = Autodesk.AutoCAD.ApplicationServices.Core.Application.Version.ToString(),
+                ["acadVersion"] = _acadVersion,
                 ["addinVersion"] = Plugin.Version,
             }.ToJsonString();
             var fi = new FileInfo(_sessionFile);
@@ -98,7 +101,7 @@ namespace CadMcp.Addin
                     finally { _clients.TryRemove(conn.Id, out _); }
                 }
                 catch (OperationCanceledException) { break; }
-                catch (Exception) { await Task.Delay(250, CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception ex) { Log.Error("pipe accept loop", ex); await Task.Delay(250, CancellationToken.None).ConfigureAwait(false); }
                 finally { try { pipe?.Dispose(); } catch { /* ignore */ } }
             }
         }
@@ -125,13 +128,14 @@ namespace CadMcp.Addin
 
                 if (!authed)
                 {
+                    Log.Info($"connection: first message {method}");
                     var tok = method == "session.hello" ? prm["token"]?.GetValue<string>() : null;
                     if (tok != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(tok), Encoding.UTF8.GetBytes(_token)))
                     {
                         authed = true;
                         await conn.SendAsync(Result(id, new JsonObject
                         {
-                            ["acadVersion"] = Autodesk.AutoCAD.ApplicationServices.Core.Application.Version.ToString(),
+                            ["acadVersion"] = _acadVersion,
                             ["addinVersion"] = Plugin.Version,
                             ["protocol"] = 1,
                         })).ConfigureAwait(false);
@@ -146,6 +150,7 @@ namespace CadMcp.Addin
                 inflight[key2] = rcts;
                 _ = Task.Run(async () =>
                 {
+                    Log.Info($"rpc {key2} {method}");
                     try
                     {
                         var result = await _handlers.Dispatch(method, prm, rcts.Token).ConfigureAwait(false);
@@ -153,7 +158,7 @@ namespace CadMcp.Addin
                     }
                     catch (RpcException ex) { await conn.SendAsync(Error(id, ex.Code, ex.Message)).ConfigureAwait(false); }
                     catch (OperationCanceledException) { await conn.SendAsync(Error(id, -32800, "cancelled")).ConfigureAwait(false); }
-                    catch (Exception ex) { await conn.SendAsync(Error(id, -32603, ex.Message)).ConfigureAwait(false); }
+                    catch (Exception ex) { Log.Error($"rpc {key2} {method} failed", ex); await conn.SendAsync(Error(id, -32603, ex.Message)).ConfigureAwait(false); }
                     finally { inflight.TryRemove(key2, out _); rcts.Dispose(); }
                 });
             }

@@ -80,7 +80,7 @@ namespace CadMcp.Addin
                     {
                         var ar = (AttributeReference)tr.GetObject(aid, OpenMode.ForWrite);
                         if (!string.Equals(ar.Tag, tag, StringComparison.OrdinalIgnoreCase)) continue;
-                        if (ar.IsMTextAttribute) { var mt = ar.MTextAttribute; mt.Contents = S("value"); ar.MTextAttribute = mt; ar.UpdateMTextAttribute(); }
+                        if (ar.IsMTextAttribute) { using var mt = ar.MTextAttribute; mt.Contents = S("value"); ar.MTextAttribute = mt; ar.UpdateMTextAttribute(); }
                         else ar.TextString = S("value");
                         return null;
                     }
@@ -127,7 +127,7 @@ namespace CadMcp.Addin
                     SymbolUtilityServices.ValidateSymbolName(name, false);
                     if (lt.Has(name)) throw new InvalidOperationException($"Layer {name} already exists.");
                     var rec = new LayerTableRecord { Name = name, Color = Color.FromColorIndex(ColorMethod.ByAci, (short)(op["color"]?.GetValue<double>() ?? 7)) };
-                    lt.Add(rec);
+                    try { lt.Add(rec); } catch { rec.Dispose(); throw; }
                     tr.AddNewlyCreatedDBObject(rec, true);
                     return new JsonArray(rec.Handle.ToString());
                 }
@@ -153,14 +153,23 @@ namespace CadMcp.Addin
 
         private static JsonArray Append(Database db, Transaction tr, Entity e, string layer)
         {
-            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
-            if (!lt.Has(layer)) throw new InvalidOperationException($"Layer {layer} does not exist.");
-            e.SetDatabaseDefaults(db);
-            e.Layer = layer;
-            var ms = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
-            ms.AppendEntity(e);
-            tr.AddNewlyCreatedDBObject(e, true);
-            return new JsonArray(e.Handle.ToString());
+            try
+            {
+                var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+                if (!lt.Has(layer)) throw new InvalidOperationException($"Layer {layer} does not exist.");
+                e.SetDatabaseDefaults(db);
+                e.Layer = layer;
+                var ms = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
+                ms.AppendEntity(e);
+                tr.AddNewlyCreatedDBObject(e, true);
+                return new JsonArray(e.Handle.ToString());
+            }
+            catch
+            {
+                // Not yet database-resident: dispose now rather than on the GC finalizer thread.
+                if (e.ObjectId.IsNull) e.Dispose();
+                throw;
+            }
         }
     }
 }

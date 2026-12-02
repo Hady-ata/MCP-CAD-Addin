@@ -23,7 +23,9 @@ namespace CadMcp.Addin
         {
             try
             {
-                MainThread.Capture();
+                Log.Info($"Initialize CadMcp {Version} in AutoCAD {AcApp.Version}");
+                MainThread.Start();
+                AcApp.BeginQuit += OnBeginQuit;
                 Changes = new ChangeTracker();
                 Changes.Attach();
                 Server = new PipeServer(new RpcHandlers(Changes));
@@ -33,14 +35,27 @@ namespace CadMcp.Addin
             }
             catch (System.Exception ex)
             {
+                Log.Error("Initialize failed", ex);
                 Write($"\nCadMcp failed to start: {ex.Message}\n");
             }
         }
 
-        public void Terminate()
+        // Stop serving as soon as AutoCAD starts quitting — before documents are torn down — so no
+        // queued request can touch a database that is being destroyed.
+        private static void OnBeginQuit(object? sender, EventArgs e) => Shutdown("BeginQuit");
+
+        public void Terminate() => Shutdown("Terminate");
+
+        private static bool _shutdown;
+        private static void Shutdown(string why)
         {
+            if (_shutdown) return;
+            _shutdown = true;
+            Log.Info($"Shutdown ({why})");
+            try { MainThread.Stop(); } catch { /* shutting down */ }
             try { Server?.Dispose(); } catch { /* shutting down */ }
             try { Changes?.Detach(); } catch { /* shutting down */ }
+            try { AcApp.BeginQuit -= OnBeginQuit; } catch { /* shutting down */ }
         }
 
         internal static void Restart()
@@ -66,7 +81,7 @@ namespace CadMcp.Addin
             var s = Plugin.Server;
             ed.WriteMessage(s == null
                 ? "\nCadMcp: not running.\n"
-                : $"\nCadMcp {Plugin.Version}: pipe {s.PipeName}, {s.ClientCount} client(s) connected, writes are gated by the MCP server (CAD_MCP_ALLOW_WRITE).\n");
+                : $"\nCadMcp {Plugin.Version}: pipe {s.PipeName}, {s.ClientCount} client(s) connected, writes are gated by the MCP server (CAD_MCP_ALLOW_WRITE).\nLog: {Log.FilePath}\n");
         }
 
         [CommandMethod("CADMCP_RESTART", CommandFlags.Modal)]
